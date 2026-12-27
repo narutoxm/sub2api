@@ -11,8 +11,8 @@ Use the upstream release tag as the source, retain the frontend subpath patches,
 and build with `.github/workflows/server-ghcr.yml` in GitHub Actions. Do not
 replace this image with an upstream image built for the root URL.
 
-For v0.2.26 the build branch is `upgrade/v0.2.26`, the image is
-`ghcr.io/narutoxm/sub2api-server:sub2api-v0.2.26-amd64`, and `VITE_BASE` must be
+For v0.2.33 the build branch is `upgrade/v0.2.33`, the image is
+`ghcr.io/narutoxm/sub2api-server:sub2api-v0.2.33-amd64`, and `VITE_BASE` must be
 `/sub2api/`. The workflow runs API URL regression tests before building the
 frontend and backend. Confirm that the published image revision matches the
 deployment commit before switching the application.
@@ -21,16 +21,26 @@ deployment commit before switching the application.
 
 Save the current image digest, container IDs and start times, deployment `.env`,
 compose file and application configuration counts. Take a custom-format
-`pg_dump` of the `sub2api` database only, verify its SHA256, and verify that
-`pg_restore --list` can read it. Keep the previous application image locally.
+`pg_dump` of the `sub2api` database only in `/home/ubuntu/backups/sub2api`, verify
+its SHA256, and verify that `pg_restore --list` and a complete archive read can
+read it. Retain the latest two `sub2api_*.dump` files and their checksum files;
+prune older dumps only after verifying the new backup. Leave unrelated exports
+in the directory intact. Keep the previous application image locally.
 Review new migrations and compare checksums with the migration runner's
 normalization and compatibility rules.
 
-v0.2.26 adds database tables, columns and indexes during application startup.
-Migration 246 enables image generation for Gemini/Antigravity groups. Save those
-existing switches before upgrading and restore any intentionally disabled switch
-through the admin API after startup. Do not change account credentials or other
-group settings during this step.
+The v0.2.26 to v0.2.33 upgrade applies three pending migrations: 243 adds
+`ollama_cloud` to channel monitor provider constraints, 253 adds nullable
+`groups.image_price_8k`, and 254 allows 8K image usage in the billing constraint.
+These migrations alter Sub2API's schema and do not delete business data. Rehearse
+against a restored backup in an isolated PostgreSQL/Redis environment with no
+external network access before switching production. Never start a rehearsal
+worker against the production database or Redis.
+
+Retain existing risk-control settings. v0.2.33 counts additional OpenAI safety
+refusals when risk control is enabled. Alpha search defaults to three concurrent
+requests per user with a 15-second queue wait; zero disables the concurrency
+limit. Preserve any explicitly configured policy rather than resetting it.
 
 ## Switch the application
 
